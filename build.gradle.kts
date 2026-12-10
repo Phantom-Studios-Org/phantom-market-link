@@ -5,8 +5,11 @@ plugins {
     // older versions use fabric-loom-remap, which provides the `mappings` +
     // `modImplementation` configs to remap intermediary -> Yarn. This is the
     // same split Carpet-TIS-Addition uses to span old versions through 26.x.
-    id("net.fabricmc.fabric-loom") version "1.17-SNAPSHOT" apply false
-    id("net.fabricmc.fabric-loom-remap") version "1.17-SNAPSHOT" apply false
+    // Pinned (not -SNAPSHOT) so builds are reproducible. 1.19.x is the first
+    // Loom that parses MC 26.4's non-numeric LWJGL version ("3.4.3-mojang");
+    // 1.17 aborted configuration with NumberFormatException on it.
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
     java
 }
 
@@ -51,6 +54,13 @@ val fabricApiVersion = prop("fabricApiVersion")
 val yarnMappings = findProperty("yarnMappings") as String? // absent on 26.x (deobfuscated, no mappings)
 val litematicaVersion = prop("litematicaVersion")
 val malilibVersion = prop("malilibVersion")
+// Modrinth Maven resolves a coordinate by version NUMBER, which is not unique
+// per project: Litematica "0.30.0" is both the 26.4 Fabric build and an old
+// LiteLoader 1.12.2 .litemod, and Maven picks the latter (no .jar -> 404).
+// Such a node gives the Modrinth version ID instead; the version number above
+// still drives the `>=` pin in fabric.mod.json.
+val litematicaArtifact = findProperty("litematicaMavenVersion") as String? ?: litematicaVersion
+val malilibArtifact = findProperty("malilibMavenVersion") as String? ?: malilibVersion
 
 repositories {
     maven("https://maven.fabricmc.net/")
@@ -73,16 +83,16 @@ dependencies {
         // Deobfuscated jar: no mappings, no remap → plain `implementation`.
         implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
         implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
-        implementation("maven.modrinth:litematica:$litematicaVersion")
-        implementation("maven.modrinth:malilib:$malilibVersion")
+        implementation("maven.modrinth:litematica:$litematicaArtifact")
+        implementation("maven.modrinth:malilib:$malilibArtifact")
     } else {
         // Litematica / MaLiLib are consumed with Yarn intermediary in dev (masa
         // convention); fabric-loom-remap remaps the mod jars intermediary -> Yarn.
         "mappings"("net.fabricmc:yarn:$yarnMappings:v2")
         "modImplementation"("net.fabricmc:fabric-loader:$fabricLoaderVersion")
         "modImplementation"("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
-        "modImplementation"("maven.modrinth:litematica:$litematicaVersion")
-        "modImplementation"("maven.modrinth:malilib:$malilibVersion")
+        "modImplementation"("maven.modrinth:litematica:$litematicaArtifact")
+        "modImplementation"("maven.modrinth:malilib:$malilibArtifact")
     }
 }
 
@@ -150,4 +160,7 @@ stonecutter {
     // 26.3+: vanilla dropped Util.OS.openUri/openFile/openPath; opening a URI
     // now goes through com.mojang.blaze3d.Blaze3D.openUri (see ConfirmLinkScreen).
     const("mc263", mcVersionNum >= 260300)
+    // 26.4+: MaLiLib 0.31 changed GuiBase.addButton to take an
+    // IButtonActionHandler (boolean handleAction) instead of IButtonActionListener.
+    const("mc264", mcVersionNum >= 260400)
 }

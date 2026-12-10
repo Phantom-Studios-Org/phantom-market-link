@@ -22,12 +22,16 @@ public final class LinkMenuButton {
         int y = gui.height - HEIGHT - 6;
 
         ButtonGeneric button = new ButtonGeneric(x, y, WIDTH, HEIGHT, label());
-        gui.addButton(button, (b, mouseButton) -> {
-            PhantomMarketLink hub = PhantomMarketLink.get();
-            if (hub != null) {
-                hub.onButtonClicked();
-            }
+        // MaLiLib 0.31 (26.4) takes an IButtonActionHandler that returns "handled";
+        // the void IButtonActionListener is deprecated there (its default returns true).
+        //? if mc264 {
+        /*gui.addButton(button, (b, mouseButton) -> {
+            onClick();
+            return true;
         });
+        *///?} else {
+        gui.addButton(button, (b, mouseButton) -> onClick());
+        //?}
 
         // live label refresh: background threads call this on the client thread on state change
         PhantomMarketLink hub = PhantomMarketLink.get();
@@ -39,6 +43,13 @@ public final class LinkMenuButton {
                     // button may be orphaned once the screen closed
                 }
             });
+        }
+    }
+
+    private static void onClick() {
+        PhantomMarketLink hub = PhantomMarketLink.get();
+        if (hub != null) {
+            hub.onButtonClicked();
         }
     }
 
