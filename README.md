@@ -18,6 +18,11 @@ folder, and (when you're in a world) loaded as a placement automatically.
   saves it as `<slug>.<ext>` into Litematica's schematics directory, shows an in-game message,
   and — if you're in a world and it's a `.litematic` — loads it as a placement.
 - Reports which world/server you're in so the website can show where a schematic will land.
+- **Record replay** (only for your own builds sent from PhantomMarket, pasted in the world):
+  a button in Litematica's main menu records your empty-hand right-clicks and left-clicks on
+  the build, with their timing. On Stop it uploads them over HTTPS to your PhantomMarket
+  account (block positions and ticks, nothing else), where Redstone Lab offers them as a
+  replay draft. Nothing is recorded or sent unless you press Record.
 
 ## Supported versions
 
@@ -81,6 +86,9 @@ On first launch the mod writes `config/phantom-market-link.json`:
 - `gatewayUrl` — WebSocket URL (`/link/connect` on the same marketplace worker).
 - `sessionToken` — your BetterAuth session token, written after you log in. **Keep it secret** (it is never logged).
 - `phantomUsername` — cached display name for the button.
+
+`config/phantom-market-link-sent.json` keeps which PhantomMarket build each file saved by
+**Send to game** is (slug and file hash, last 200), so Record knows what it is recording.
 
 ## License
 
