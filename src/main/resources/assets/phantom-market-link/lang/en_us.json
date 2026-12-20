@@ -14,5 +14,22 @@
   "phantom_market_link.message.session_expired": "Phantom Market session expired, please log in again",
   "phantom_market_link.toast.received.title": "Phantom Market",
   "phantom_market_link.toast.received": "Received %s",
-  "phantom_market_link.toast.received_load_failed": "Saved %s (could not auto-load placement)"
+  "phantom_market_link.toast.received_load_failed": "Saved %s (could not auto-load placement)",
+  "phantom_market_link.button.record": "Record replay",
+  "phantom_market_link.button.record_stop": "Stop recording (%s)",
+  "phantom_market_link.record.armed": "Recording %s: use your build (empty hand to press, left-click to hit), then press Stop or walk away.",
+  "phantom_market_link.record.not_logged_in": "Log in to PhantomMarket first.",
+  "phantom_market_link.record.no_build": "Stand in a build you sent from PhantomMarket (Send to game) to record it.",
+  "phantom_market_link.record.not_pasted": "The build isn't in the world like in the schematic (%s missing at %s %s %s). Paste it with Litematica before recording.",
+  "phantom_market_link.record.creative_hit": "Creative breaks blocks: hits on the build are recorded but not applied here.",
+  "phantom_market_link.record.stopped_empty": "Recording stopped: nothing was captured.",
+  "phantom_market_link.record.sending": "Sending %s inputs (%s s) to PhantomMarket…",
+  "phantom_market_link.record.skipped": "%s inputs were not captured (clicks with an item in hand or outside the build).",
+  "phantom_market_link.record.sent": "Replay captured. Open Redstone Lab on %s to check it and record it.",
+  "phantom_market_link.record.err.not_found": "PhantomMarket says this build is not yours.",
+  "phantom_market_link.record.err.mismatch": "The build in your game doesn't match the rendered one (edited, or another version).",
+  "phantom_market_link.record.err.no_render": "This build's render is older than in-game recording.",
+  "phantom_market_link.record.err.too_long": "The recording is too long for a replay.",
+  "phantom_market_link.record.err.rate": "Too many recordings. Wait a minute and try again.",
+  "phantom_market_link.record.err.failed": "Could not send the recording (%s)."
 }

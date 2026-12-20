@@ -14,5 +14,22 @@
   "phantom_market_link.message.session_expired": "La sesión de Phantom Market ha caducado, vuelve a iniciar sesión",
   "phantom_market_link.toast.received.title": "Phantom Market",
   "phantom_market_link.toast.received": "Recibido %s",
-  "phantom_market_link.toast.received_load_failed": "Guardado %s (no se pudo cargar la colocación automáticamente)"
+  "phantom_market_link.toast.received_load_failed": "Guardado %s (no se pudo cargar la colocación automáticamente)",
+  "phantom_market_link.button.record": "Grabar repetición",
+  "phantom_market_link.button.record_stop": "Parar grabación (%s)",
+  "phantom_market_link.record.armed": "Grabando %s: usa tu build (mano vacía para pulsar, clic izquierdo para golpear) y luego pulsa Parar o aléjate.",
+  "phantom_market_link.record.not_logged_in": "Inicia sesión en PhantomMarket primero.",
+  "phantom_market_link.record.no_build": "Colócate en un build que hayas enviado desde PhantomMarket (Enviar al juego) para grabarlo.",
+  "phantom_market_link.record.not_pasted": "El build no está en el mundo como en la schematic (falta %s en %s %s %s). Pégalo con Litematica antes de grabar.",
+  "phantom_market_link.record.creative_hit": "En creativo los bloques se rompen: los golpes al build se graban pero no se aplican aquí.",
+  "phantom_market_link.record.stopped_empty": "Grabación parada: no se ha capturado nada.",
+  "phantom_market_link.record.sending": "Enviando %s acciones (%s s) a PhantomMarket…",
+  "phantom_market_link.record.skipped": "%s acciones no se han capturado (clics con un elemento en la mano o fuera del build).",
+  "phantom_market_link.record.sent": "Repetición capturada. Abre Redstone Lab en %s para revisarla y grabarla.",
+  "phantom_market_link.record.err.not_found": "PhantomMarket dice que este build no es tuyo.",
+  "phantom_market_link.record.err.mismatch": "El build de tu juego no coincide con el renderizado (editado o de otra versión).",
+  "phantom_market_link.record.err.no_render": "El render de este build es anterior a la grabación en el juego.",
+  "phantom_market_link.record.err.too_long": "La grabación es demasiado larga para una repetición.",
+  "phantom_market_link.record.err.rate": "Demasiadas grabaciones. Espera un minuto y vuelve a intentarlo.",
+  "phantom_market_link.record.err.failed": "No se ha podido enviar la grabación (%s)."
 }

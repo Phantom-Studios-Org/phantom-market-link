@@ -14,5 +14,22 @@
   "phantom_market_link.message.session_expired": "Phantom-Market-Sitzung abgelaufen, bitte erneut anmelden",
   "phantom_market_link.toast.received.title": "Phantom Market",
   "phantom_market_link.toast.received": "%s empfangen",
-  "phantom_market_link.toast.received_load_failed": "%s gespeichert (Platzierung konnte nicht automatisch geladen werden)"
+  "phantom_market_link.toast.received_load_failed": "%s gespeichert (Platzierung konnte nicht automatisch geladen werden)",
+  "phantom_market_link.button.record": "Replay aufzeichnen",
+  "phantom_market_link.button.record_stop": "Aufzeichnung stoppen (%s)",
+  "phantom_market_link.record.armed": "Zeichne %s auf: benutze dein Bauwerk (leere Hand zum Drücken, Linksklick zum Schlagen), dann drücke Stopp oder geh weg.",
+  "phantom_market_link.record.not_logged_in": "Melde dich zuerst bei PhantomMarket an.",
+  "phantom_market_link.record.no_build": "Stell dich in ein Bauwerk, das du von PhantomMarket gesendet hast (An Spiel senden), um es aufzuzeichnen.",
+  "phantom_market_link.record.not_pasted": "Das Bauwerk steht nicht so in der Welt wie in der Schematic (%s fehlt bei %s %s %s). Füge es mit Litematica ein, bevor du aufzeichnest.",
+  "phantom_market_link.record.creative_hit": "Im Kreativmodus brechen Blöcke: Schläge auf das Bauwerk werden aufgezeichnet, aber hier nicht ausgeführt.",
+  "phantom_market_link.record.stopped_empty": "Aufzeichnung gestoppt: nichts erfasst.",
+  "phantom_market_link.record.sending": "Sende %s Eingaben (%s s) an PhantomMarket…",
+  "phantom_market_link.record.skipped": "%s Eingaben wurden nicht erfasst (Klicks mit einem Gegenstand in der Hand oder außerhalb des Bauwerks).",
+  "phantom_market_link.record.sent": "Replay erfasst. Öffne Redstone Lab bei %s, um es zu prüfen und aufzuzeichnen.",
+  "phantom_market_link.record.err.not_found": "Laut PhantomMarket gehört dir dieses Bauwerk nicht.",
+  "phantom_market_link.record.err.mismatch": "Das Bauwerk in deinem Spiel passt nicht zum gerenderten (bearbeitet oder andere Version).",
+  "phantom_market_link.record.err.no_render": "Der Render dieses Bauwerks ist älter als die Aufzeichnung im Spiel.",
+  "phantom_market_link.record.err.too_long": "Die Aufzeichnung ist zu lang für ein Replay.",
+  "phantom_market_link.record.err.rate": "Zu viele Aufzeichnungen. Warte eine Minute und versuche es erneut.",
+  "phantom_market_link.record.err.failed": "Die Aufzeichnung konnte nicht gesendet werden (%s)."
 }

@@ -14,5 +14,22 @@
   "phantom_market_link.message.session_expired": "Session Phantom Market expirée, reconnecte-toi",
   "phantom_market_link.toast.received.title": "Phantom Market",
   "phantom_market_link.toast.received": "%s reçu",
-  "phantom_market_link.toast.received_load_failed": "%s enregistré (impossible de charger le placement automatiquement)"
+  "phantom_market_link.toast.received_load_failed": "%s enregistré (impossible de charger le placement automatiquement)",
+  "phantom_market_link.button.record": "Enregistrer un replay",
+  "phantom_market_link.button.record_stop": "Arrêter (%s)",
+  "phantom_market_link.record.armed": "Enregistrement de %s : utilise ta construction (main vide pour appuyer, clic gauche pour frapper), puis appuie sur Arrêter ou éloigne-toi.",
+  "phantom_market_link.record.not_logged_in": "Connecte-toi d'abord à PhantomMarket.",
+  "phantom_market_link.record.no_build": "Place-toi dans une construction envoyée depuis PhantomMarket (Envoyer au jeu) pour l'enregistrer.",
+  "phantom_market_link.record.not_pasted": "La construction n'est pas dans le monde comme dans la schématique (%s manque en %s %s %s). Colle-la avec Litematica avant d'enregistrer.",
+  "phantom_market_link.record.creative_hit": "En créatif les blocs se cassent : les coups sur la construction sont enregistrés mais pas appliqués ici.",
+  "phantom_market_link.record.stopped_empty": "Enregistrement arrêté : rien n'a été capturé.",
+  "phantom_market_link.record.sending": "Envoi de %s actions (%s s) à PhantomMarket…",
+  "phantom_market_link.record.skipped": "%s actions n'ont pas été capturées (clics avec un objet en main ou hors de la construction).",
+  "phantom_market_link.record.sent": "Replay capturé. Ouvre Redstone Lab sur %s pour le vérifier et l'enregistrer.",
+  "phantom_market_link.record.err.not_found": "PhantomMarket indique que cette construction n'est pas à toi.",
+  "phantom_market_link.record.err.mismatch": "La construction dans ton jeu ne correspond pas à celle du rendu (modifiée ou autre version).",
+  "phantom_market_link.record.err.no_render": "Le rendu de cette construction est antérieur à l'enregistrement en jeu.",
+  "phantom_market_link.record.err.too_long": "L'enregistrement est trop long pour un replay.",
+  "phantom_market_link.record.err.rate": "Trop d'enregistrements. Attends une minute et réessaie.",
+  "phantom_market_link.record.err.failed": "Impossible d'envoyer l'enregistrement (%s)."
 }

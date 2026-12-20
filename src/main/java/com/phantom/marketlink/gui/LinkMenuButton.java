@@ -15,6 +15,7 @@ public final class LinkMenuButton {
     private static final int WIDTH = 160;
     private static final int HEIGHT = 20;
     private static final int MARGIN = 12;
+    private static final int GAP = 4;
 
     public static void addTo(GuiBase gui) {
         // width/height: inherited Screen fields, present on all versions
@@ -33,6 +34,8 @@ public final class LinkMenuButton {
         gui.addButton(button, (b, mouseButton) -> onClick());
         //?}
 
+        addRecordButton(gui, x, y - HEIGHT - GAP);
+
         // live label refresh: background threads call this on the client thread on state change
         PhantomMarketLink hub = PhantomMarketLink.get();
         if (hub != null) {
@@ -44,6 +47,35 @@ public final class LinkMenuButton {
                 }
             });
         }
+    }
+
+    // only while recording or next to an own build sent from PhantomMarket
+    private static void addRecordButton(GuiBase gui, int x, int y) {
+        PhantomMarketLink hub = PhantomMarketLink.get();
+        if (hub == null || !hub.canRecord()) {
+            return;
+        }
+        ButtonGeneric record = new ButtonGeneric(x, y, WIDTH, HEIGHT, recordLabel());
+        //? if mc264 {
+        /*gui.addButton(record, (b, mouseButton) -> {
+            hub.onRecordClicked();
+            record.setDisplayString(recordLabel());
+            return true;
+        });
+        *///?} else {
+        gui.addButton(record, (b, mouseButton) -> {
+            hub.onRecordClicked();
+            record.setDisplayString(recordLabel());
+        });
+        //?}
+    }
+
+    private static String recordLabel() {
+        PhantomMarketLink hub = PhantomMarketLink.get();
+        if (hub != null && hub.recorder().isActive()) {
+            return tr("phantom_market_link.button.record_stop", hub.recorder().eventCount());
+        }
+        return tr("phantom_market_link.button.record");
     }
 
     private static void onClick() {

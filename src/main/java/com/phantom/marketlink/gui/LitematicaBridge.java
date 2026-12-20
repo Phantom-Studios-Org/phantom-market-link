@@ -1,10 +1,15 @@
 package com.phantom.marketlink.gui;
 
 import com.phantom.marketlink.PhantomMarketLink;
+import com.phantom.marketlink.link.SentSchematics;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.LitematicaSchematic;
+import fi.dy.masa.litematica.schematic.container.LitematicaBlockStateContainer;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
+import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement;
+import fi.dy.masa.litematica.selection.Box;
+import fi.dy.masa.litematica.util.SchematicUtils;
 //? if mc26 {
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -14,6 +19,8 @@ import net.minecraft.util.math.BlockPos;
 *///?}
 
 import java.io.File;
+import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -120,6 +127,193 @@ public final class LitematicaBridge {
             PhantomMarketLink.LOGGER.warn("Auto-load failed for {}", file.getName(), t);
             return LoadResult.FAILED;
         }
+    }
+
+    // ---- Replay recording ----
+
+    public record SentPlacement(SchematicPlacement placement, SentSchematics.Entry sent) {
+    }
+
+    // nearest sent placement within margin (the selected one wins a tie), else the selected one if it was sent
+    public static SentPlacement findSentPlacement(SentSchematics sent, int x, int y, int z, int margin) {
+        SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
+        SchematicPlacement selected = manager.getSelectedSchematicPlacement();
+        SentPlacement nearest = null;
+        SentPlacement fallback = null;
+        int best = Integer.MAX_VALUE;
+        for (SchematicPlacement placement : manager.getAllSchematicsPlacements()) {
+            SentSchematics.Entry entry = sent.lookup(schematicFile(placement));
+            if (entry == null) {
+                continue;
+            }
+            SentPlacement found = new SentPlacement(placement, entry);
+            if (placement == selected) {
+                fallback = found;
+            }
+            int d = distanceOutside(placement, x, y, z);
+            if (d <= margin && (d < best || (d == best && placement == selected))) {
+                nearest = found;
+                best = d;
+            }
+        }
+        return nearest != null ? nearest : fallback;
+    }
+
+    public static boolean isPlaced(SchematicPlacement placement) {
+        return DataManager.getSchematicPlacementManager().getAllSchematicsPlacements().contains(placement);
+    }
+
+    // 0 inside the placement, else blocks outside along the worst axis
+    public static int distanceOutside(SchematicPlacement placement, int x, int y, int z) {
+        int best = Integer.MAX_VALUE;
+        for (Box box : placement.getSubRegionBoxes(SubRegionPlacement.RequiredEnabled.PLACEMENT_ENABLED).values()) {
+            best = Math.min(best, boxDistance(box, x, y, z));
+        }
+        return best;
+    }
+
+    // world pos -> schematic coords (region pos + cell from its low corner, like the render reads it), null outside
+    public static int[] toSchematic(SchematicPlacement placement, int x, int y, int z) {
+        LitematicaSchematic schematic = placement.getSchematic();
+        if (schematic == null) {
+            return null;
+        }
+        BlockPos world = new BlockPos(x, y, z);
+        for (Map.Entry<String, Box> region :
+                placement.getSubRegionBoxes(SubRegionPlacement.RequiredEnabled.PLACEMENT_ENABLED).entrySet()) {
+            if (boxDistance(region.getValue(), x, y, z) > 0) {
+                continue;
+            }
+            String name = region.getKey();
+            LitematicaBlockStateContainer container = schematic.getSubRegionContainer(name);
+            SubRegionPlacement regionPlacement = placement.getRelativeSubRegionPlacement(name);
+            BlockPos position = schematic.getSubRegionPosition(name);
+            BlockPos size = schematic.getAreaSize(name);
+            if (container == null || regionPlacement == null || position == null || size == null) {
+                continue;
+            }
+            // Litematica's own inverse of the placement (rotation, mirror, moved sub-regions)
+            BlockPos cell = SchematicUtils.getSchematicContainerPositionFromWorldPosition(
+                    world, schematic, name, placement, regionPlacement, container);
+            if (cell == null) {
+                continue;
+            }
+            return new int[]{
+                    low(position.getX(), size.getX()) + cell.getX(),
+                    low(position.getY(), size.getY()) + cell.getY(),
+                    low(position.getZ(), size.getZ()) + cell.getZ(),
+            };
+        }
+        return null;
+    }
+
+    public record Missing(int x, int y, int z, String block) {
+    }
+
+    // first block of the schematic that isn't in the world (not pasted, or changed since), null when it all is
+    public static Missing firstMissing(SchematicPlacement placement) {
+        LitematicaSchematic schematic = placement.getSchematic();
+        //? if mc26 {
+        var level = Minecraft.getInstance().level;
+        //?} else {
+        /*var level = MinecraftClient.getInstance().world;
+        *///?}
+        if (schematic == null || level == null) {
+            return null;
+        }
+        for (Map.Entry<String, Box> region :
+                placement.getSubRegionBoxes(SubRegionPlacement.RequiredEnabled.PLACEMENT_ENABLED).entrySet()) {
+            String name = region.getKey();
+            LitematicaBlockStateContainer container = schematic.getSubRegionContainer(name);
+            SubRegionPlacement regionPlacement = placement.getRelativeSubRegionPlacement(name);
+            BlockPos a = region.getValue().getPos1();
+            BlockPos b = region.getValue().getPos2();
+            if (container == null || regionPlacement == null || a == null || b == null) {
+                continue;
+            }
+            for (int y = Math.min(a.getY(), b.getY()); y <= Math.max(a.getY(), b.getY()); y++) {
+                for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++) {
+                    for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++) {
+                        BlockPos world = new BlockPos(x, y, z);
+                        BlockPos cell = SchematicUtils.getSchematicContainerPositionFromWorldPosition(
+                                world, schematic, name, placement, regionPlacement, container);
+                        if (cell == null) {
+                            continue;
+                        }
+                        var expected = container.get(cell.getX(), cell.getY(), cell.getZ());
+                        // the block only: rotation changes the state, and levers or doors may be toggled
+                        if (!expected.isAir() && level.getBlockState(world).getBlock() != expected.getBlock()) {
+                            return new Missing(x, y, z, expected.getBlock().getName().getString());
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // {min, max} of the non-air blocks in toSchematic coords, null if none. Scans everything, not on the client thread
+    public static int[][] placedBox(LitematicaSchematic schematic) {
+        int[] min = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+        int[] max = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (String name : schematic.getAreas().keySet()) {
+            LitematicaBlockStateContainer container = schematic.getSubRegionContainer(name);
+            BlockPos position = schematic.getSubRegionPosition(name);
+            BlockPos size = schematic.getAreaSize(name);
+            if (container == null || position == null || size == null) {
+                continue;
+            }
+            int lx = low(position.getX(), size.getX());
+            int ly = low(position.getY(), size.getY());
+            int lz = low(position.getZ(), size.getZ());
+            var extent = container.getSize();
+            for (int cy = 0; cy < extent.getY(); cy++) {
+                for (int cz = 0; cz < extent.getZ(); cz++) {
+                    for (int cx = 0; cx < extent.getX(); cx++) {
+                        if (container.get(cx, cy, cz).isAir()) {
+                            continue;
+                        }
+                        min[0] = Math.min(min[0], lx + cx);
+                        min[1] = Math.min(min[1], ly + cy);
+                        min[2] = Math.min(min[2], lz + cz);
+                        max[0] = Math.max(max[0], lx + cx);
+                        max[1] = Math.max(max[1], ly + cy);
+                        max[2] = Math.max(max[2], lz + cz);
+                    }
+                }
+            }
+        }
+        return min[0] != Integer.MAX_VALUE ? new int[][]{min, max} : null;
+    }
+
+    private static Path schematicFile(SchematicPlacement placement) {
+        //? if mc12111 {
+        return placement.getSchematicFile();
+        //?} else {
+        /*File file = placement.getSchematicFile();
+        return file != null ? file.toPath() : null;
+        *///?}
+    }
+
+    // a negative size grows away from the region's position
+    private static int low(int position, int size) {
+        return position + Math.min(size + 1, 0);
+    }
+
+    private static int boxDistance(Box box, int x, int y, int z) {
+        BlockPos a = box.getPos1();
+        BlockPos b = box.getPos2();
+        if (a == null || b == null) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.max(axisOutside(x, a.getX(), b.getX()),
+                Math.max(axisOutside(y, a.getY(), b.getY()), axisOutside(z, a.getZ(), b.getZ())));
+    }
+
+    private static int axisOutside(int v, int a, int b) {
+        int lo = Math.min(a, b);
+        int hi = Math.max(a, b);
+        return v < lo ? lo - v : (v > hi ? v - hi : 0);
     }
 
     private static String stripExtension(String name) {
