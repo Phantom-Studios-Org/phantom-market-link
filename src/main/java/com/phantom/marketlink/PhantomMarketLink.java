@@ -3,6 +3,10 @@ package com.phantom.marketlink;
 import com.phantom.marketlink.auth.DeviceAuthManager;
 import com.phantom.marketlink.config.LinkConfig;
 import com.phantom.marketlink.link.LinkClient;
+import com.phantom.marketlink.link.SentSchematics;
+import com.phantom.marketlink.record.RecordHooks;
+import com.phantom.marketlink.record.ReplayRecorder;
+import fi.dy.masa.malilib.gui.GuiBase;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -30,6 +34,7 @@ public final class PhantomMarketLink implements ClientModInitializer {
     private LinkConfig config;
     private DeviceAuthManager authManager;
     private LinkClient linkClient;
+    private ReplayRecorder recorder;
 
     // stable for the game process lifetime
     private final String instanceId = UUID.randomUUID().toString();
@@ -64,8 +69,11 @@ public final class PhantomMarketLink implements ClientModInitializer {
         }
 
         this.config = LinkConfig.load();
+        SentSchematics sent = SentSchematics.load();
         this.authManager = new DeviceAuthManager(config, this);
-        this.linkClient = new LinkClient(config, this, instanceId, mcVersion);
+        this.linkClient = new LinkClient(config, this, instanceId, mcVersion, sent);
+        this.recorder = new ReplayRecorder(config, sent);
+        RecordHooks.register(recorder);
 
         if (config.isLoggedIn()) {
             setState(LinkState.CONNECTING, null);
@@ -76,8 +84,10 @@ public final class PhantomMarketLink implements ClientModInitializer {
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
                 linkClient.updatePresence(currentWorldName(client)));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
-                linkClient.updatePresence(null));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            linkClient.updatePresence(null);
+            client.execute(recorder::onDisconnect);
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             authManager.cancel();
             linkClient.shutdown();
@@ -94,6 +104,21 @@ public final class PhantomMarketLink implements ClientModInitializer {
             case LOGGING_IN -> authManager.cancel();
             case CONNECTING, CONNECTED, RECONNECTING -> requestLogout();
         }
+    }
+
+    public void onRecordClicked() {
+        recorder.toggle(playerPos());
+        if (recorder.isActive()) {
+            GuiBase.openGui(null);
+        }
+    }
+
+    public boolean canRecord() {
+        return recorder.isActive() || (config.isLoggedIn() && recorder.canStart(playerPos()));
+    }
+
+    public ReplayRecorder recorder() {
+        return recorder;
     }
 
     private void requestLogout() {
@@ -184,6 +209,23 @@ public final class PhantomMarketLink implements ClientModInitializer {
     }
 
     // ---- Helpers ----
+
+    private static int[] playerPos() {
+        //? if mc26 {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return null;
+        }
+        var at = mc.player.blockPosition();
+        //?} else {
+        /*MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) {
+            return null;
+        }
+        var at = mc.player.getBlockPos();
+        *///?}
+        return new int[]{at.getX(), at.getY(), at.getZ()};
+    }
 
     //? if mc26 {
     private static String currentWorldName(Minecraft client) {

@@ -32,16 +32,18 @@ public final class SchematicReceiver {
     private static final long MAX_DOWNLOAD_BYTES = 128L * 1024 * 1024;
 
     private final LinkConfig config;
+    private final SentSchematics sent;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(20))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    public SchematicReceiver(LinkConfig config) {
+    public SchematicReceiver(LinkConfig config, SentSchematics sent) {
         this.config = config;
+        this.sent = sent;
     }
 
-    public Result receive(String slug, String fileHash, String format) {
+    public Result receive(String slug, String fileHash, String format, String kind, boolean owner) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
             return Result.failed("invalid_slug");
         }
@@ -51,9 +53,15 @@ public final class SchematicReceiver {
         if (format != null && !EXTENSIONS.contains(format.toLowerCase(Locale.ROOT))) {
             return Result.failed("invalid_format");
         }
+        boolean render = "render".equals(kind);
+        if (kind != null && !render && !"post".equals(kind)) {
+            return Result.failed("invalid_kind");
+        }
 
         try {
-            String url = config.baseUrl() + "/api/posts/" + slug + "/files/" + fileHash + "/download"
+            String url = render
+                    ? config.baseUrl() + "/api/render-tool/history/" + slug + "/download"
+                    : config.baseUrl() + "/api/posts/" + slug + "/files/" + fileHash + "/download"
                     + (format != null ? "?format=" + format : "");
             HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                     .header("Authorization", "Bearer " + config.sessionToken())
@@ -72,7 +80,7 @@ public final class SchematicReceiver {
                 return Result.failed("too_large");
             }
 
-            String ext = resolveExtension(format, resp);
+            String ext = render ? DEFAULT_EXT : resolveExtension(format, resp);
             File dir = LitematicaBridge.getSchematicsDirectory();
             if (dir == null) {
                 drain(resp.body());
@@ -94,6 +102,8 @@ public final class SchematicReceiver {
                 return Result.failed("too_large");
             }
             Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
+            // before the placement exists, Record looks it up by file
+            sent.remember(target, slug, fileHash, owner);
 
             PhantomMarketLink.LOGGER.info("Received schematic '{}' -> {}", slug, target.getFileName());
 

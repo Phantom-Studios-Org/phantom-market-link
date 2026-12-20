@@ -62,12 +62,13 @@ public final class LinkClient {
     private int consecutive401 = 0;
     private CompletableFuture<?> sendChain = CompletableFuture.completedFuture(null);
 
-    public LinkClient(LinkConfig config, PhantomMarketLink hub, String instanceId, String mcVersion) {
+    public LinkClient(LinkConfig config, PhantomMarketLink hub, String instanceId, String mcVersion,
+                      SentSchematics sent) {
         this.config = config;
         this.hub = hub;
         this.instanceId = instanceId;
         this.mcVersion = mcVersion;
-        this.receiver = new SchematicReceiver(config);
+        this.receiver = new SchematicReceiver(config, sent);
     }
 
     private static Thread daemon(Runnable r, String name) {
@@ -261,9 +262,15 @@ public final class LinkClient {
         final String format = json.has("format") && !json.get("format").isJsonNull()
                 ? json.get("format").getAsString()
                 : null;
+        final String kind = json.has("kind") && !json.get("kind").isJsonNull()
+                ? json.get("kind").getAsString()
+                : null;
+        // older servers don't send it; the server checks again on upload
+        final boolean owner = !json.has("owner") || json.get("owner").isJsonNull()
+                || json.get("owner").getAsBoolean();
 
         downloads.execute(() -> {
-            SchematicReceiver.Result result = receiver.receive(slug, fileHash, format);
+            SchematicReceiver.Result result = receiver.receive(slug, fileHash, format, kind, owner);
             if (commandId != null) {
                 sendAck(commandId, result);
             }
