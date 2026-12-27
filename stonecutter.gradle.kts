@@ -4,7 +4,7 @@ plugins {
 
 stonecutter active "26.2-fabric" /* [SC] DO NOT EDIT */
 
-stonecutter registerChiseled tasks.register("chiseledBuild", stonecutter.chiseled) {
+tasks.register("chiseledBuild") {
     group = "project"
-    ofTask("build")
+    dependsOn(stonecutter.tasks.names("build").map { it.values })
 }

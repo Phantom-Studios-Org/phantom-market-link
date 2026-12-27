@@ -4,6 +4,7 @@ import com.phantom.marketlink.auth.DeviceAuthManager;
 import com.phantom.marketlink.config.LinkConfig;
 import com.phantom.marketlink.link.LinkClient;
 import com.phantom.marketlink.link.SentSchematics;
+import com.phantom.marketlink.record.BuildInputs;
 import com.phantom.marketlink.record.RecordHooks;
 import com.phantom.marketlink.record.ReplayRecorder;
 import fi.dy.masa.malilib.gui.GuiBase;
@@ -35,6 +36,7 @@ public final class PhantomMarketLink implements ClientModInitializer {
     private DeviceAuthManager authManager;
     private LinkClient linkClient;
     private ReplayRecorder recorder;
+    private BuildInputs buildInputs;
 
     // stable for the game process lifetime
     private final String instanceId = UUID.randomUUID().toString();
@@ -73,7 +75,8 @@ public final class PhantomMarketLink implements ClientModInitializer {
         this.authManager = new DeviceAuthManager(config, this);
         this.linkClient = new LinkClient(config, this, instanceId, mcVersion, sent);
         this.recorder = new ReplayRecorder(config, sent);
-        RecordHooks.register(recorder);
+        this.buildInputs = new BuildInputs(recorder);
+        RecordHooks.register(recorder, buildInputs);
 
         if (config.isLoggedIn()) {
             setState(LinkState.CONNECTING, null);
@@ -121,6 +124,10 @@ public final class PhantomMarketLink implements ClientModInitializer {
         return recorder;
     }
 
+    public BuildInputs buildInputs() {
+        return buildInputs;
+    }
+
     private void requestLogout() {
         long now = System.currentTimeMillis();
         if (now <= logoutConfirmDeadline) {
@@ -134,6 +141,9 @@ public final class PhantomMarketLink implements ClientModInitializer {
 
     public void logout() {
         linkClient.shutdown();
+        if (config.isLoggedIn()) {
+            authManager.signOut(config.sessionToken());
+        }
         config.clearSession();
         setState(LinkState.LOGGED_OUT, null);
         com.phantom.marketlink.gui.LinkMessages.info("phantom_market_link.message.logged_out");

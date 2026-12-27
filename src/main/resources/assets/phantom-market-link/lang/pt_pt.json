@@ -25,6 +25,8 @@
   "phantom_market_link.record.stopped_empty": "Gravação parada: nada foi capturado.",
   "phantom_market_link.record.sending": "Enviando %s ações (%s s) para o PhantomMarket…",
   "phantom_market_link.record.skipped": "%s ações não foram capturadas (cliques com um item na mão ou fora da construção).",
+  "phantom_market_link.record.missed": "%s outras ações não podem ser repetidas e não estão no replay.",
+  "phantom_market_link.record.cant_replay": "Isto não pode ser repetido, não estará no replay: %s",
   "phantom_market_link.record.sent": "Replay capturado. Abra o Redstone Lab em %s para conferir e gravar.",
   "phantom_market_link.record.err.not_found": "O PhantomMarket diz que esta construção não é sua.",
   "phantom_market_link.record.err.mismatch": "A construção no seu jogo não corresponde à renderizada (editada ou outra versão).",

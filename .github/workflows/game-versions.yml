@@ -1,0 +1,50 @@
+name: Game versions
+
+# Adds new Minecraft patches (26.4.1 for the 26.4 jar) to the files of the latest release.
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only print the changes
+        type: boolean
+        default: true
+
+concurrency: game-versions
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update the stores
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: |
+          tag=$(gh release view --json tagName -q .tagName)
+          if ! gh release view "$tag" --json assets -q '.assets[].name' | grep -qx stores.json; then
+            echo "::notice::$tag has no stores.json"
+            exit 0
+          fi
+          gh release download "$tag" --dir dist --pattern '*.jar' --pattern stores.json
+          cp dist/stores.json before.json
+          status=0
+          python3 .github/scripts/stores.py refresh dist dist/stores.json $DRY_RUN || status=$?
+          cmp -s before.json dist/stores.json || gh release upload "$tag" dist/stores.json --clobber
+          exit $status
+
+      # GitHub stops the cron after 60 days without commits
+      - name: Keep the cron alive
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/game-versions.yml/enable"

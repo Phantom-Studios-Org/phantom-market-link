@@ -9,12 +9,17 @@ import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
 import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement;
 import fi.dy.masa.litematica.selection.Box;
+import fi.dy.masa.litematica.util.PositionUtils;
 import fi.dy.masa.litematica.util.SchematicUtils;
 //? if mc26 {
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 //?} else {
-/*import net.minecraft.client.MinecraftClient;
+/*import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.command.argument.BlockArgumentParser;
 import net.minecraft.util.math.BlockPos;
 *///?}
 
@@ -172,39 +177,85 @@ public final class LitematicaBridge {
         return best;
     }
 
-    // world pos -> schematic coords (region pos + cell from its low corner, like the render reads it), null outside
-    public static int[] toSchematic(SchematicPlacement placement, int x, int y, int z) {
+    /**
+     * World space of a sub-region -> schematic space (region position + cell from its low corner,
+     * like the render reads it). Holds outside of it too, for what flies in or stands next to it.
+     */
+    public record Frame(SchematicPlacement placement, String region, BlockPos world, BlockPos schematic, BlockPos[] axes) {
+
+        public double[] vector(double x, double y, double z) {
+            return new double[]{
+                    x * axes[0].getX() + y * axes[1].getX() + z * axes[2].getX(),
+                    x * axes[0].getY() + y * axes[1].getY() + z * axes[2].getY(),
+                    x * axes[0].getZ() + y * axes[1].getZ() + z * axes[2].getZ(),
+            };
+        }
+
+        public double[] point(double x, double y, double z) {
+            double[] v = vector(x - world.getX() - 0.5, y - world.getY() - 0.5, z - world.getZ() - 0.5);
+            return new double[]{schematic.getX() + 0.5 + v[0], schematic.getY() + 0.5 + v[1], schematic.getZ() + 0.5 + v[2]};
+        }
+
+        public int[] block(int x, int y, int z) {
+            double[] v = vector(x - world.getX(), y - world.getY(), z - world.getZ());
+            return new int[]{schematic.getX() + (int) v[0], schematic.getY() + (int) v[1], schematic.getZ() + (int) v[2]};
+        }
+
+        public String state(BlockState state) {
+            BlockState original = SchematicUtils.getUntransformedBlockState(state, placement, region);
+            //? if mc26 {
+            return BlockStateParser.serialize(original);
+            //?} else {
+            /*return BlockArgumentParser.stringifyBlockState(original);
+            *///?}
+        }
+    }
+
+    // of the sub-region nearest to a world position, null when the placement has none
+    public static Frame frameAt(SchematicPlacement placement, int x, int y, int z) {
         LitematicaSchematic schematic = placement.getSchematic();
         if (schematic == null) {
             return null;
         }
-        BlockPos world = new BlockPos(x, y, z);
+        Frame nearest = null;
+        int best = Integer.MAX_VALUE;
         for (Map.Entry<String, Box> region :
                 placement.getSubRegionBoxes(SubRegionPlacement.RequiredEnabled.PLACEMENT_ENABLED).entrySet()) {
-            if (boxDistance(region.getValue(), x, y, z) > 0) {
-                continue;
+            int distance = boxDistance(region.getValue(), x, y, z);
+            if (distance < best) {
+                Frame frame = frame(placement, schematic, region.getKey(), region.getValue().getPos1());
+                if (frame != null) {
+                    nearest = frame;
+                    best = distance;
+                }
             }
-            String name = region.getKey();
-            LitematicaBlockStateContainer container = schematic.getSubRegionContainer(name);
-            SubRegionPlacement regionPlacement = placement.getRelativeSubRegionPlacement(name);
-            BlockPos position = schematic.getSubRegionPosition(name);
-            BlockPos size = schematic.getAreaSize(name);
-            if (container == null || regionPlacement == null || position == null || size == null) {
-                continue;
-            }
-            // Litematica's own inverse of the placement (rotation, mirror, moved sub-regions)
-            BlockPos cell = SchematicUtils.getSchematicContainerPositionFromWorldPosition(
-                    world, schematic, name, placement, regionPlacement, container);
-            if (cell == null) {
-                continue;
-            }
-            return new int[]{
-                    low(position.getX(), size.getX()) + cell.getX(),
-                    low(position.getY(), size.getY()) + cell.getY(),
-                    low(position.getZ(), size.getZ()) + cell.getZ(),
-            };
         }
-        return null;
+        return nearest;
+    }
+
+    private static Frame frame(SchematicPlacement placement, LitematicaSchematic schematic, String name, BlockPos corner) {
+        LitematicaBlockStateContainer container = schematic.getSubRegionContainer(name);
+        SubRegionPlacement region = placement.getRelativeSubRegionPlacement(name);
+        BlockPos position = schematic.getSubRegionPosition(name);
+        BlockPos size = schematic.getAreaSize(name);
+        if (container == null || region == null || position == null || size == null) {
+            return null;
+        }
+        // Litematica's own inverse of the placement (rotation, mirror, moved sub-regions)
+        BlockPos cell = SchematicUtils.getSchematicContainerPositionFromWorldPosition(
+                corner, schematic, name, placement, region, container);
+        if (cell == null) {
+            return null;
+        }
+        BlockPos[] axes = {new BlockPos(1, 0, 0), new BlockPos(0, 1, 0), new BlockPos(0, 0, 1)};
+        for (int i = 0; i < axes.length; i++) {
+            BlockPos axis = PositionUtils.getReverseTransformedBlockPos(axes[i], region.getMirror(), region.getRotation());
+            axes[i] = PositionUtils.getReverseTransformedBlockPos(axis, placement.getMirror(), placement.getRotation());
+        }
+        return new Frame(placement, name, corner, new BlockPos(
+                low(position.getX(), size.getX()) + cell.getX(),
+                low(position.getY(), size.getY()) + cell.getY(),
+                low(position.getZ(), size.getZ()) + cell.getZ()), axes);
     }
 
     public record Missing(int x, int y, int z, String block) {
@@ -252,7 +303,7 @@ public final class LitematicaBridge {
         return null;
     }
 
-    // {min, max} of the non-air blocks in toSchematic coords, null if none. Scans everything, not on the client thread
+    // {min, max} of the non-air blocks in schematic coords, null if none. Scans everything, not on the client thread
     public static int[][] placedBox(LitematicaSchematic schematic) {
         int[] min = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
         int[] max = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};

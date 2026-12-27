@@ -3,6 +3,9 @@
   "package": "com.phantom.marketlink.mixin",
   "compatibilityLevel": "JAVA_${java_version}",
   "client": [
+    "MixinClientLevel",
+    "MixinClientPacketListener",
+    "MixinGameMode",
     "MixinGuiMainMenu"
   ],
   "injectors": {

@@ -42,7 +42,6 @@ public final class LinkClient {
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
-            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
     private final ScheduledExecutorService scheduler =

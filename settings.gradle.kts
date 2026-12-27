@@ -13,25 +13,25 @@ pluginManagement {
 }
 
 plugins {
-    id("dev.kikugie.stonecutter") version "0.5.1"
+    id("dev.kikugie.stonecutter") version "0.10.1"
 }
 
 stonecutter {
-    kotlinController = true
-    centralScript = "build.gradle.kts"
-
     create(rootProject) {
         // Fabric only. PhantomMarket Link is a client-side Litematica addon.
         versions(
-            "1.20.1-fabric",
-            "1.20.4-fabric",
-            "1.21.1-fabric",
-            "1.21.4-fabric",
-            "1.21.11-fabric",
-            "26.1-fabric",
-            "26.2-fabric",
-            "26.3-fabric",
-            "26.4-fabric",
+            listOf(
+                "1.20.1",
+                "1.20.4",
+                "1.21.1",
+                "1.21.4",
+                "1.21.11",
+                "26.1",
+                "26.2",
+                "26.3",
+                "26.4",
+            ).map { "$it-fabric" to it }
         )
+        vcsVersion = "26.2-fabric"
     }
 }

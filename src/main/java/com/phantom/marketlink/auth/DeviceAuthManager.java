@@ -28,7 +28,6 @@ public final class DeviceAuthManager {
     private final Gson gson = new Gson();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
-            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
     private volatile Thread worker;
@@ -54,6 +53,19 @@ public final class DeviceAuthManager {
             t.interrupt();
         }
         worker = null;
+    }
+
+    // deleting the token here is not enough, a copy of it would still work
+    public void signOut(String token) {
+        Thread t = new Thread(() -> {
+            try {
+                postJson(config.baseUrl() + "/api/auth/sign-out", "{}", token);
+            } catch (Exception e) {
+                PhantomMarketLink.LOGGER.warn("Could not end the session on the server", e);
+            }
+        }, "phantom-market-link-logout");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void runFlow() {

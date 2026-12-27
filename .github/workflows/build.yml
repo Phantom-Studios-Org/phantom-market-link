@@ -16,16 +16,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # JDK 25 runs Gradle (Loom needs it to set up MC 26.x). Per-version compile
       # uses the Java toolchains declared in build.gradle.kts (17 / 21 / 25).
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Build all versions
         run: |
@@ -39,8 +41,10 @@ jobs:
           find versions -path '*/build/libs/*.jar' \
             ! -name '*-sources.jar' ! -name '*-dev.jar' -exec cp {} dist/ \;
           ls -l dist
+          # one jar per version
+          test "$(ls dist/*.jar | wc -l)" -eq "$(ls versions/*/gradle.properties | wc -l)"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: jars
           path: dist/*.jar

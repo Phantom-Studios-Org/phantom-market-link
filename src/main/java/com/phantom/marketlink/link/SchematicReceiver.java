@@ -33,9 +33,9 @@ public final class SchematicReceiver {
 
     private final LinkConfig config;
     private final SentSchematics sent;
+    // no redirects, some Java 17 builds send the token along to the other host
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(20))
-            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
     public SchematicReceiver(LinkConfig config, SentSchematics sent) {
@@ -97,11 +97,12 @@ public final class SchematicReceiver {
             Path tmp = Files.createTempFile(base, "phantom-link-", ".part");
             try (InputStream in = resp.body()) {
                 copyCapped(in, tmp);
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
             } catch (TooLargeException e) {
-                Files.deleteIfExists(tmp);
                 return Result.failed("too_large");
+            } finally {
+                Files.deleteIfExists(tmp);
             }
-            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
             // before the placement exists, Record looks it up by file
             sent.remember(target, slug, fileHash, owner);
 

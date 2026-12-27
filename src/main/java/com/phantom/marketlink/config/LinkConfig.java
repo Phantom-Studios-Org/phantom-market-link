@@ -7,9 +7,12 @@ import com.phantom.marketlink.PhantomMarketLink;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 
 // JSON config at <configDir>/phantom-market-link.json.
 // sessionToken is a bearer session token — never log it.
@@ -18,6 +21,7 @@ public final class LinkConfig {
     public static final String DEFAULT_BASE_URL = "https://market.phantom-node.com";
     public static final String DEFAULT_GATEWAY_URL = "wss://market.phantom-node.com/link/connect";
 
+    private static final String OWN_DOMAIN = ".phantom-node.com";
     private static final String FILE_NAME = "phantom-market-link.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -50,12 +54,12 @@ public final class LinkConfig {
     }
 
     private void applyDefaults() {
-        // The session token rides on these URLs, so refuse cleartext to remote
-        // hosts: require https/wss, allowing http/ws only for localhost (dev).
-        if (!isSecureOrLocal(baseUrl, "https", "http")) {
+        // The session token rides on these URLs and a modpack can ship this file,
+        // so only our own hosts over https/wss, or localhost (dev).
+        if (!isOursOrLocal(baseUrl, "https", "http")) {
             baseUrl = DEFAULT_BASE_URL;
         }
-        if (!isSecureOrLocal(gatewayUrl, "wss", "ws")) {
+        if (!isOursOrLocal(gatewayUrl, "wss", "ws")) {
             gatewayUrl = DEFAULT_GATEWAY_URL;
         }
         if (baseUrl.endsWith("/")) {
@@ -63,22 +67,17 @@ public final class LinkConfig {
         }
     }
 
-    private static boolean isSecureOrLocal(String url, String secureScheme, String plainScheme) {
-        if (url == null || url.isBlank()) {
+    private static boolean isOursOrLocal(String url, String secureScheme, String plainScheme) {
+        try {
+            URI uri = URI.create(url);
+            String host = uri.getHost();
+            if ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)) {
+                return secureScheme.equals(uri.getScheme()) || plainScheme.equals(uri.getScheme());
+            }
+            return secureScheme.equals(uri.getScheme()) && host != null && host.endsWith(OWN_DOMAIN);
+        } catch (RuntimeException e) {
             return false;
         }
-        if (url.startsWith(secureScheme + "://")) {
-            return true;
-        }
-        if (url.startsWith(plainScheme + "://")) {
-            try {
-                String host = java.net.URI.create(url).getHost();
-                return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host);
-            } catch (RuntimeException e) {
-                return false;
-            }
-        }
-        return false;
     }
 
     public synchronized void save() {
@@ -88,6 +87,11 @@ public final class LinkConfig {
         try {
             Files.createDirectories(path.getParent());
             Files.writeString(path, GSON.toJson(this), StandardCharsets.UTF_8);
+            // the token is in here, other users of the machine can't read it (null on Windows)
+            PosixFileAttributeView view = Files.getFileAttributeView(path, PosixFileAttributeView.class);
+            if (view != null) {
+                view.setPermissions(PosixFilePermissions.fromString("rw-------"));
+            }
         } catch (IOException e) {
             PhantomMarketLink.LOGGER.warn("Failed to write config", e);
         }

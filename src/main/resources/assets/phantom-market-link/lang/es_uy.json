@@ -25,6 +25,8 @@
   "phantom_market_link.record.stopped_empty": "Grabación parada: no se ha capturado nada.",
   "phantom_market_link.record.sending": "Enviando %s acciones (%s s) a PhantomMarket…",
   "phantom_market_link.record.skipped": "%s acciones no se han capturado (clics con un elemento en la mano o fuera del build).",
+  "phantom_market_link.record.missed": "%s acciones más no se pueden repetir y no salen en la repetición.",
+  "phantom_market_link.record.cant_replay": "Esto no se puede repetir, no saldrá en la repetición: %s",
   "phantom_market_link.record.sent": "Repetición capturada. Abre Redstone Lab en %s para revisarla y grabarla.",
   "phantom_market_link.record.err.not_found": "PhantomMarket dice que este build no es tuyo.",
   "phantom_market_link.record.err.mismatch": "El build de tu juego no coincide con el renderizado (editado o de otra versión).",

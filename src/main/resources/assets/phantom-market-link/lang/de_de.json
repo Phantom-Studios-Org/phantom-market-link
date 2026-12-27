@@ -25,6 +25,8 @@
   "phantom_market_link.record.stopped_empty": "Aufzeichnung gestoppt: nichts erfasst.",
   "phantom_market_link.record.sending": "Sende %s Eingaben (%s s) an PhantomMarket…",
   "phantom_market_link.record.skipped": "%s Eingaben wurden nicht erfasst (Klicks mit einem Gegenstand in der Hand oder außerhalb des Bauwerks).",
+  "phantom_market_link.record.missed": "%s weitere Eingaben lassen sich nicht wiederholen und fehlen in der Wiederholung.",
+  "phantom_market_link.record.cant_replay": "Das lässt sich nicht wiederholen und fehlt in der Wiederholung: %s",
   "phantom_market_link.record.sent": "Replay erfasst. Öffne Redstone Lab bei %s, um es zu prüfen und aufzuzeichnen.",
   "phantom_market_link.record.err.not_found": "Laut PhantomMarket gehört dir dieses Bauwerk nicht.",
   "phantom_market_link.record.err.mismatch": "Das Bauwerk in deinem Spiel passt nicht zum gerenderten (bearbeitet oder andere Version).",

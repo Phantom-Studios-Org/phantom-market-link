@@ -8,15 +8,14 @@ plugins {
     // Pinned (not -SNAPSHOT) so builds are reproducible. 1.19.x is the first
     // Loom that parses MC 26.4's non-numeric LWJGL version ("3.4.3-mojang");
     // 1.17 aborted configuration with NumberFormatException on it.
-    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
-    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+    id("net.fabricmc.fabric-loom") version "1.20.2" apply false
+    id("net.fabricmc.fabric-loom-remap") version "1.20.2" apply false
     java
 }
 
-// Parse the Stonecutter node: "1.21.1-fabric" -> mcVersion="1.21.1", loader="fabric".
-// This mod is Fabric-only, but we keep the "-fabric" suffix so the layout mirrors
+// Fabric-only, but the projects keep the "-fabric" suffix so the layout mirrors
 // the team's other Stonecutter mods.
-val mcVersion = stonecutter.current.project.substringBeforeLast("-")
+val mcVersion = stonecutter.current.version
 
 // Numeric MC version for comparisons (e.g. 1.21.4 -> 12104, 26.2 -> 260200).
 val mcParts = mcVersion.split(".").map { it.toIntOrNull() ?: 0 }
@@ -108,12 +107,11 @@ tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
 }
 
-// Upper-bound the Minecraft dependency to the next patch so a per-version jar
-// (each built against ONE MC version) can't be loaded on a different MC/
-// Litematica install: e.g. mcVersion "1.20.1" -> "1.20.2". Litematica/MaLiLib
-// pull in their own minecraft dep, so bounding minecraft here is the real
-// cross-version guard; their pins below just require the compiled API level.
-val mcVersionNextPatch: String = run {
+// Upper-bound the Minecraft dependency: "1.20.1" -> "1.20.2", "26.4" -> "26.5"
+// (so 26.4.x too). Litematica/MaLiLib pull in their own minecraft dep, so bounding
+// minecraft here is the real cross-version guard; their pins below just require the
+// compiled API level. The release workflow tags the stores with this same range.
+val mcVersionUpperBound: String = run {
     val parts = mcVersion.split(".").toMutableList()
     val last = parts.last().toIntOrNull()
     if (last != null) { parts[parts.size - 1] = (last + 1).toString(); parts.joinToString(".") }
@@ -129,7 +127,7 @@ tasks.processResources {
         "mod_author" to (project.findProperty("modAuthor") ?: ""),
         "mod_license" to (project.findProperty("modLicense") ?: ""),
         "mc_version" to mcVersion,
-        "mc_version_next_patch" to mcVersionNextPatch,
+        "mc_version_upper_bound" to mcVersionUpperBound,
         "java_version" to javaVersion,
         "fabric_loader_version" to fabricLoaderVersion,
         "litematica_version" to litematicaVersion,
@@ -144,23 +142,23 @@ tasks.processResources {
 }
 
 // Stonecutter preprocessor constants for version-gated source.
-stonecutter {
-    const("fabric", true)
-    const("mc1204", mcVersionNum >= 12004)   // 1.20.4+
-    const("mc1211", mcVersionNum >= 12101)    // 1.21.1+
-    const("mc1214", mcVersionNum >= 12104)    // 1.21.4+
+stonecutter.constants {
+    put("fabric", true)
+    put("mc1204", mcVersionNum >= 12004)   // 1.20.4+
+    put("mc1211", mcVersionNum >= 12101)    // 1.21.1+
+    put("mc1214", mcVersionNum >= 12104)    // 1.21.4+
     // 1.21.11+: Litematica migrated File→Path (getSchematicsBaseDirectory,
     // createFromFile) and vanilla renamed GameVersion.getName()→name() and
     // Entity.getPos()→getEntityPos().
-    const("mc12111", mcVersionNum >= 12111)  // 1.21.11+
+    put("mc12111", mcVersionNum >= 12111)  // 1.21.11+
     // 26.x: deobfuscated jar → vanilla uses Mojang names (Minecraft, level,
     // player.position(), BlockPos.containing, Util.getPlatform().openUri,
     // getCurrentVersion, ServerData .name/.ip, getWorldData, getUser().getName).
-    const("mc26", is26Plus)
+    put("mc26", is26Plus)
     // 26.3+: vanilla dropped Util.OS.openUri/openFile/openPath; opening a URI
     // now goes through com.mojang.blaze3d.Blaze3D.openUri (see ConfirmLinkScreen).
-    const("mc263", mcVersionNum >= 260300)
+    put("mc263", mcVersionNum >= 260300)
     // 26.4+: MaLiLib 0.31 changed GuiBase.addButton to take an
     // IButtonActionHandler (boolean handleAction) instead of IButtonActionListener.
-    const("mc264", mcVersionNum >= 260400)
+    put("mc264", mcVersionNum >= 260400)
 }

@@ -25,6 +25,8 @@
   "phantom_market_link.record.stopped_empty": "Recording stopped: nothing was captured.",
   "phantom_market_link.record.sending": "Sending %s inputs (%s s) to PhantomMarket…",
   "phantom_market_link.record.skipped": "%s inputs were not captured (clicks with an item in hand or outside the build).",
+  "phantom_market_link.record.missed": "%s other inputs can't be repeated and are not in the replay.",
+  "phantom_market_link.record.cant_replay": "This can't be repeated, it won't be in the replay: %s",
   "phantom_market_link.record.sent": "Replay captured. Open Redstone Lab on %s to check it and record it.",
   "phantom_market_link.record.err.not_found": "PhantomMarket says this build is not yours.",
   "phantom_market_link.record.err.mismatch": "The build in your game doesn't match the rendered one (edited, or another version).",

@@ -3,6 +3,7 @@ package com.phantom.marketlink.record;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.phantom.marketlink.PhantomMarketLink;
 import com.phantom.marketlink.config.LinkConfig;
 import com.phantom.marketlink.gui.LinkMessages;
@@ -10,24 +11,39 @@ import com.phantom.marketlink.gui.LitematicaBridge;
 import com.phantom.marketlink.link.SentSchematics;
 import fi.dy.masa.litematica.schematic.LitematicaSchematic;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
-// Records clicks on a sent build as a Redstone Lab replay. Client thread, except the upload.
+// Records what the player does to a sent build as a Redstone Lab replay. Client thread, except the upload.
 public final class ReplayRecorder {
 
     private static final int STOP_DISTANCE = 16;
     private static final Gson GSON = new Gson();
 
+    private record Event(long time, JsonArray row) {
+    }
+
+    private record Cell(int x, int y, int z) {
+    }
+
     private final SentSchematics sent;
     private final RecordingUploader uploader;
 
     private LitematicaBridge.SentPlacement target;
-    private JsonArray events = new JsonArray();
+    private final List<Event> events = new ArrayList<>();
     private final Map<String, Integer> skipped = new LinkedHashMap<>();
-    private long firstTick;
-    private long lastTick;
+    private final Map<String, Integer> missed = new LinkedHashMap<>();
+    private final Set<Cell> placed = new HashSet<>();
+    private long now;
+    private Cell hitAt;
+    private JsonArray hitRow;
     private boolean attackReleased = true;
     private boolean creativeHitTold;
 
@@ -72,7 +88,8 @@ public final class ReplayRecorder {
         if (target == null) {
             return;
         }
-        int[] pos = LitematicaBridge.toSchematic(target.placement(), x, y, z);
+        now = Math.max(now, gameTime);
+        int[] pos = inside(x, y, z);
         if (!asEmptyHand) {
             // placing against the build is not an input
             if (pos != null) {
@@ -84,7 +101,7 @@ public final class ReplayRecorder {
             skip("outside_build");
             return;
         }
-        add("use", pos, gameTime);
+        add("use", now, pos);
     }
 
     public boolean onHit(int x, int y, int z, boolean creative, long gameTime) {
@@ -94,20 +111,71 @@ public final class ReplayRecorder {
         // one hit per press, creative repeats while held
         boolean fresh = attackReleased;
         attackReleased = false;
-        int[] pos = LitematicaBridge.toSchematic(target.placement(), x, y, z);
+        Cell cell = new Cell(x, y, z);
+        if (creative && placed.contains(cell)) {
+            return false;
+        }
+        now = Math.max(now, gameTime);
+        int[] pos = inside(x, y, z);
         if (!fresh) {
             return pos != null;
         }
+        hitAt = cell;
+        hitRow = pos != null ? add("hit", now, pos) : null;
         if (pos == null) {
             skip("outside_build");
             return false;
         }
-        add("hit", pos, gameTime);
         if (creative && !creativeHitTold) {
             creativeHitTold = true;
             LinkMessages.info("phantom_market_link.record.creative_hit");
         }
         return true;
+    }
+
+    // the click that broke a block isn't an input of its own
+    void forgetHit(int x, int y, int z) {
+        if (!new Cell(x, y, z).equals(hitAt)) {
+            return;
+        }
+        if (hitRow != null) {
+            events.removeIf(event -> event.row() == hitRow);
+        } else {
+            skipped.computeIfPresent("outside_build", (reason, count) -> count > 1 ? count - 1 : null);
+        }
+        hitAt = null;
+    }
+
+    // creative can take these away again, they aren't part of the build
+    void onPlaced(int x, int y, int z) {
+        placed.add(new Cell(x, y, z));
+    }
+
+    long now() {
+        return now;
+    }
+
+    LitematicaBridge.Frame frameAt(int x, int y, int z) {
+        return target != null ? LitematicaBridge.frameAt(target.placement(), x, y, z) : null;
+    }
+
+    private int[] inside(int x, int y, int z) {
+        LitematicaBridge.Frame frame = distance(x, y, z) == 0 ? frameAt(x, y, z) : null;
+        return frame != null ? frame.block(x, y, z) : null;
+    }
+
+    // blocks from the build, 0 inside
+    int distance(int x, int y, int z) {
+        return target != null ? LitematicaBridge.distanceOutside(target.placement(), x, y, z) : Integer.MAX_VALUE;
+    }
+
+    void onMissed(String reason, String name) {
+        if (target == null) {
+            return;
+        }
+        if (missed.merge(reason, 1, Integer::sum) == 1) {
+            LinkMessages.info("phantom_market_link.record.cant_replay", name);
+        }
     }
 
     public void onTick(int x, int y, int z, long gameTime, boolean attackDown) {
@@ -121,11 +189,10 @@ public final class ReplayRecorder {
             stop();
             return;
         }
-        if (!events.isEmpty()) {
-            lastTick = Math.max(lastTick, gameTime);
-            if (LitematicaBridge.distanceOutside(target.placement(), x, y, z) > STOP_DISTANCE) {
-                stop();
-            }
+        // the server can step the client clock back under lag
+        now = Math.max(now, gameTime);
+        if (!events.isEmpty() && distance(x, y, z) > STOP_DISTANCE) {
+            stop();
         }
     }
 
@@ -143,53 +210,83 @@ public final class ReplayRecorder {
         return found != null && found.sent().owner() ? found : null;
     }
 
-    private void add(String kind, int[] pos, long gameTime) {
-        if (events.isEmpty()) {
-            firstTick = gameTime;
-            lastTick = gameTime;
-        }
-        // the server can step the client clock back under lag
-        lastTick = Math.max(lastTick, gameTime);
+    JsonArray add(String kind, long time, int[] pos, Object... rest) {
+        return add(kind, time, Arrays.stream(pos).boxed().toArray(), rest);
+    }
+
+    JsonArray add(String kind, long time, double[] pos, Object... rest) {
+        return add(kind, time, Arrays.stream(pos).boxed().toArray(), rest);
+    }
+
+    // the tick is filled in on stop, something thrown is only known once it lands
+    private JsonArray add(String kind, long time, Object[] pos, Object[] rest) {
         JsonArray row = new JsonArray();
-        row.add(lastTick - firstTick);
+        row.add(0);
         row.add(kind);
-        for (int c : pos) {
-            row.add(c);
+        for (Object[] values : new Object[][]{pos, rest}) {
+            for (Object value : values) {
+                row.add(GSON.toJsonTree(value));
+            }
         }
-        events.add(row);
+        events.add(new Event(time, row));
+        return row;
     }
 
     private void skip(String reason) {
         skipped.merge(reason, 1, Integer::sum);
     }
 
+    private static int total(Map<String, Integer> counts) {
+        return counts.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
     private void stop() {
         SentSchematics.Entry build = target.sent();
         LitematicaSchematic schematic = target.placement().getSchematic();
         int count = events.size();
-        int skippedTotal = skipped.values().stream().mapToInt(Integer::intValue).sum();
-        long ticks = lastTick - firstTick + 1;
+        int skippedTotal = total(skipped);
+        int missedTotal = total(missed);
+        skipped.putAll(missed);
+        events.sort(Comparator.comparingLong(Event::time));
+        long first = count > 0 ? events.get(0).time() : now;
+        long ticks = now - first + 1;
+        JsonArray rows = new JsonArray();
+        for (Event event : events) {
+            event.row().set(0, new JsonPrimitive(event.time() - first));
+            rows.add(event.row());
+        }
 
         JsonObject body = new JsonObject();
         body.addProperty("slug", build.slug());
         body.addProperty("fileHash", build.fileHash());
         body.addProperty("ticks", ticks);
-        body.add("events", events);
+        body.add("events", rows);
         body.add("skipped", GSON.toJsonTree(skipped));
 
         target = null;
-        events = new JsonArray();
+        events.clear();
         skipped.clear();
+        missed.clear();
+        placed.clear();
+        now = 0;
+        hitAt = null;
+        hitRow = null;
         attackReleased = true;
         creativeHitTold = false;
 
         if (count == 0) {
             LinkMessages.info("phantom_market_link.record.stopped_empty");
-            return;
+        } else {
+            LinkMessages.info("phantom_market_link.record.sending", count, String.format(Locale.ROOT, "%.1f", ticks / 20.0));
         }
-        LinkMessages.info("phantom_market_link.record.sending", count, String.format(Locale.ROOT, "%.1f", ticks / 20.0));
         if (skippedTotal > 0) {
             LinkMessages.info("phantom_market_link.record.skipped", skippedTotal);
+        }
+        if (missedTotal > 0) {
+            LinkMessages.info("phantom_market_link.record.missed", missedTotal);
+        }
+        if (count == 0) {
+            return;
         }
         // placedBox scans the whole schematic
         Thread t = new Thread(() -> send(build.slug(), body, schematic), "phantom-market-link-rec");

@@ -20,7 +20,7 @@
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": "*",
-    "minecraft": ">=${mc_version} <${mc_version_next_patch}",
+    "minecraft": ">=${mc_version} <${mc_version_upper_bound}",
     "java": ">=${java_version}",
     "malilib": ">=${malilib_version}",
     "litematica": ">=${litematica_version}"
